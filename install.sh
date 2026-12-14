@@ -130,6 +130,20 @@ else
   log "OSX-KVM уже есть: $VM_DIR"
 fi
 
+# macrecovery вызывает os.get_terminal_size(), который падает без TTY ( Errno 25 ).
+# Заменяем на shutil.get_terminal_size() с безопасным fallback-ом.
+if [ -f "$VM_DIR/fetch-macOS-v2.py" ]; then
+  python3 - "$VM_DIR/fetch-macOS-v2.py" <<'PY'
+import sys
+p = sys.argv[1]
+s = open(p).read()
+if 'import shutil' not in s:
+    s = s.replace('import os\n', 'import os\nimport shutil\n', 1)
+s = s.replace('os.get_terminal_size().columns', 'shutil.get_terminal_size().columns')
+open(p, 'w').write(s)
+PY
+fi
+
 # --------------------------------------------------------------серийник
 WORK=$(mktemp -d /tmp/opencode/macos-installer.XXXXXX)
 trap 'rm -rf "$WORK"' EXIT
@@ -172,17 +186,26 @@ python3 "$SCRIPT_DIR/generate-config.py" \
   --model "$MODEL" --serial "$SERIAL" --mlb "$MLB" --rom "$MAC"
 
 # -------------------------------------------------------------recovery
-DMG="$VM_DIR/com.apple.recovery.boot/BaseSystem.dmg"
+DMG="$VM_DIR/BaseSystem.dmg"
 IMG="$VM_DIR/BaseSystem.img"
 if [ ! -f "$IMG" ]; then
-  log "Скачиваю recovery ($MACOS_SHORTNAME, ~1 ГБ) и конвертирую в BaseSystem.img (~3 ГБ)"
+  if [ ! -f "$DMG" ]; then
+    log "Скачиваю recovery ($MACOS_SHORTNAME, ~1 ГБ)"
+    if [ "$DRY_RUN" -eq 0 ]; then
+      ( cd "$VM_DIR" && python3 fetch-macOS-v2.py --shortname "$MACOS_SHORTNAME" )
+      [ -f "$DMG" ] || die "не скачался $DMG"
+    else
+      echo "DRY-RUN: fetch-macOS-v2.py --shortname $MACOS_SHORTNAME"
+    fi
+  else
+    log "DMG уже скачан, пропускаю загрузку: $DMG"
+  fi
+  log "Конвертирую в BaseSystem.img (~3 ГБ)"
   if [ "$DRY_RUN" -eq 0 ]; then
-    ( cd "$VM_DIR" && python3 fetch-macOS-v2.py --shortname "$MACOS_SHORTNAME" )
     command -v dmg2img >/dev/null || die 'dmg2img не найден'
-    [ -f "$DMG" ] || die "не скачался $DMG"
     dmg2img "$DMG" "$IMG"
   else
-    echo "DRY-RUN: fetch-macOS-v2.py --shortname $MACOS_SHORTNAME; dmg2img $DMG $IMG"
+    echo "DRY-RUN: dmg2img $DMG $IMG"
   fi
 else
   log "Recovery уже есть: $IMG"
