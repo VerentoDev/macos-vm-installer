@@ -1,0 +1,8 @@
+# Скачанные образы и временные файлы (в репозиторий не попадают)
+*.img
+*.dmg
+*.qcow2
+*.zip
+*.log
+com.apple.recovery.boot/
+config.plist
