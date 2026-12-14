@@ -72,13 +72,14 @@ curl -fsSL -o /usr/local/bin/neofetch https://raw.githubusercontent.com/dylanara
 chmod 755 /usr/local/bin/neofetch
 
 echo '>>> Заморозка PerfPowerServices (ест 100% CPU в VM без SMC)'
-SUDO tee /usr/local/bin/stop-pps.sh >/dev/null <<'EOF'
+cat > /tmp/stop-pps.sh <<'EOF'
 #!/bin/sh
 for p in $(/usr/bin/pgrep PerfPowerServices 2>/dev/null); do /bin/kill -STOP "$p" 2>/dev/null; done
 exit 0
 EOF
+SUDO cp /tmp/stop-pps.sh /usr/local/bin/stop-pps.sh
 SUDO chmod 755 /usr/local/bin/stop-pps.sh
-SUDO tee /Library/LaunchDaemons/local.stopps.plist >/dev/null <<'EOF'
+cat > /tmp/local.stopps.plist <<'EOF'
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0"><dict>
@@ -88,6 +89,7 @@ SUDO tee /Library/LaunchDaemons/local.stopps.plist >/dev/null <<'EOF'
 <key>StartInterval</key><integer>30</integer>
 </dict></plist>
 EOF
+SUDO cp /tmp/local.stopps.plist /Library/LaunchDaemons/local.stopps.plist
 SUDO chmod 644 /Library/LaunchDaemons/local.stopps.plist
 SUDO launchctl unload /Library/LaunchDaemons/local.stopps.plist 2>/dev/null || true
 SUDO launchctl load /Library/LaunchDaemons/local.stopps.plist
